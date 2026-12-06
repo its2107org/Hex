@@ -1,8 +1,9 @@
 import SwiftUI
 
 /// Settings › Labs: unfinished features grouped by domain (Dictation, Languages,
-/// Keyboard layout, Typing), off until turned on. They live in the App Group so the keyboard
-/// reads them too.
+/// Keyboard layout, Typing), off until turned on, except Adaptive touch, which is on until
+/// turned off. They live in the App Group so the keyboard reads them too. Smart context
+/// autocorrect is the one with a download (`TypingLMDownload`), shown under its switch.
 struct ExperimentsSettingsPage: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var revision = 0
@@ -33,14 +34,22 @@ struct ExperimentsSettingsPage: View {
         )
     }
 
+    /// Adaptive touch as the keyboard runs it: on until turned off, though without Full
+    /// Access only once turned on here (`AdaptiveTouchSettings.isEnabled(fullAccess:)`).
     private var adaptiveTouchOn: Bool {
         _ = revision
-        return AdaptiveTouchSettings().isEnabled
+        return AdaptiveTouchSettings().isEnabled(fullAccess: KeyboardBridge().fullAccessSeenAt != nil)
     }
 
     private var keyboardThemesOn: Bool {
         _ = revision
         return FullKeyboardSettings().keyboardThemesEnabled
+    }
+
+    /// Smart context autocorrect as the keyboard runs it: its switch, on an iPhone that runs it.
+    private var smartContextOn: Bool {
+        _ = revision
+        return FullKeyboardSettings().smartContextAutocorrect && TypingLMHardwareGate.isEligible()
     }
 
     private var spatialAutocorrectOn: Bool {
@@ -66,6 +75,7 @@ struct ExperimentsSettingsPage: View {
         }
         .animation(HexMotion.settleAnimation(reduceMotion: reduceMotion), value: adaptiveTouchOn)
         .animation(HexMotion.settleAnimation(reduceMotion: reduceMotion), value: keyboardThemesOn)
+        .animation(HexMotion.settleAnimation(reduceMotion: reduceMotion), value: smartContextOn)
         .onAppear {
             cleanupAvailability = AppleIntelligenceCleanupAvailability.current
             refreshAdaptiveTouchStatus()
@@ -241,10 +251,35 @@ struct ExperimentsSettingsPage: View {
 
         SettingsCard {
             SettingsToggleRow(
+                title: String(localized: "Smart context autocorrect"),
+                detail: String(localized: "Understands the sentence to catch wrong words across languages"),
+                isOn: toggleBinding(
+                    { FullKeyboardSettings().smartContextAutocorrect && TypingLMHardwareGate.isEligible() },
+                    { enabled in
+                        FullKeyboardSettings().smartContextAutocorrect = enabled
+                        if enabled {
+                            TypingLMDownload.shared.switchTurnedOn()
+                        } else {
+                            TypingLMDownload.shared.switchTurnedOff()
+                        }
+                    }
+                )
+            )
+            .disabled(!TypingLMHardwareGate.isEligible())
+
+            // Its model's state while it is on, and wherever the model is still on the
+            // iPhone, so Remove is always in reach; on an iPhone that can't run it, why.
+            if smartContextOn || !TypingLMHardwareGate.isEligible() || TypingLMDownload.shared.isInstalled {
+                SmartContextStatus(download: TypingLMDownload.shared)
+            }
+
+            SettingsDivider()
+
+            SettingsToggleRow(
                 title: String(localized: "Adaptive touch"),
                 detail: String(localized: "Learns where you tap each key"),
                 isOn: toggleBinding(
-                    { AdaptiveTouchSettings().isEnabled },
+                    { AdaptiveTouchSettings().isEnabled(fullAccess: KeyboardBridge().fullAccessSeenAt != nil) },
                     { enabled in
                         AdaptiveTouchSettings().isEnabled = enabled
                         refreshAdaptiveTouchStatus()
@@ -260,6 +295,14 @@ struct ExperimentsSettingsPage: View {
                     .padding(.horizontal, 16)
                     .padding(.bottom, 10)
                     .accessibilityIdentifier("adaptive-touch-status")
+
+                SettingsDivider()
+
+                SettingsToggleRow(
+                    title: String(localized: "Shift key targets"),
+                    detail: String(localized: "Moves each key's tap area slightly to match where your thumbs land"),
+                    isOn: keyboardBinding(\.adaptiveTouchHitTest)
+                )
 
                 SettingsDivider()
 
