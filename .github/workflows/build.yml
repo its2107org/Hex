@@ -25,7 +25,7 @@ jobs:
         run: scripts/select-xcode.sh
       - name: Install fastlane
         run: bundle install
-      - name: Prepare the project with Ian's Apple team
+      - name: Prepare the project with the owner's Apple team
         run: scripts/prepare.sh
         env:
           TEAMID: ${{ secrets.TEAMID }}
@@ -63,10 +63,10 @@ jobs:
           FASTLANE_ISSUER_ID: ${{ secrets.FASTLANE_ISSUER_ID }}
           FASTLANE_KEY: ${{ secrets.FASTLANE_KEY }}
       - name: Keep the build log
-        if: always()
+        if: failure()
         uses: actions/upload-artifact@v6
         with:
           name: build-log
           path: |
             buildlog
-            *.ipa
+          retention-days: 3

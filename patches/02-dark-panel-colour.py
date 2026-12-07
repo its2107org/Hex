@@ -1,4 +1,4 @@
-# Match the keyboard's dark background to the iOS panel on Ian's phone (22, 22, 24).
+# Match the keyboard's dark background to the iOS panel on the owner's phone (22, 22, 24).
 import re, sys
 p = "ios/HEXShared/FullKeyboard/KeyboardBackdropView.swift"
 s = open(p).read()

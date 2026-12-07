@@ -1,5 +1,5 @@
 #!/bin/bash
-# Puts Ian's Apple team on the copied app (so it can go to his TestFlight),
+# Puts the owner's Apple team on the copied app (so it can go to his TestFlight),
 # then generates the Xcode project. The copied files themselves stay untouched in git.
 set -euo pipefail
 : "${TEAMID:?TEAMID secret missing}"
